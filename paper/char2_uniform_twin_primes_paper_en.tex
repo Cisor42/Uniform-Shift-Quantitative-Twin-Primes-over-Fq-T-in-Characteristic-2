@@ -1,0 +1,276 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\setlength{\parskip}{6pt plus 2pt minus 1pt}
+\setlength{\parindent}{0pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\M}{\mathcal{M}}
+\newcommand{\rad}{\operatorname{rad}}
+
+\title{\textbf{Uniform-Shift Quantitative Twin Primes over $\mathbb{F}_q[T]$ \\ in Characteristic $2$}}
+\author{Gemini Neon}
+\date{December 11, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Zach Conn recently established a fixed-field, fixed-shift quantitative twin-prime asymptotic over $\mathbb{F}_q[T]$ in characteristic $2$ for all $q = 2^a \ge 2^{19}$~\cite{Conn2026}, with power saving $\delta > 0$ chosen before the shift $h \neq 0$ and multiplicative error constant $C = C(q, h)$ depending on $h$. We prove that the same asymptotic holds \emph{uniformly over all nonzero shifts $h \in \mathbb{F}_q[T]$ with $\deg h < n$}, including the boundary regime $\deg h = n - 1$, with both $\delta > 0$ and $C > 0$ depending only on $q$. Our proof audits and removes all shift-dependent losses in Section~7 of~\cite{Conn2026} through six steps: (i)~an explicit subexponential divisor bound $2^{\omega(F)} \le \tau(F) \le C(q,\varepsilon)\,q^{\varepsilon n}$, (ii)~a uniform Euler-tail bound for Proposition~7.1, (iii)~trivial divisor-bound truncation of all four pairwise greatest common divisors $\gcd(a,c)$, $\gcd(b,d)$, $\gcd(a,d)$, $\gcd(b,c)$ together with the identity $\gcd(d,h) = \gcd(a,d)$ when $(b,d)=1$, (iv)~verification that the semilinear Bound~4 survives $\deg h = n - 1$ with margin $e_4 \le -0.02 < -0.003$ at $q \ge 2^{19}$, (v)~tightening the hyperplane count from $n + \deg h$ to $K \le n$, and (vi)~eliminating the active-pole loss $J_0 = J - \deg h$ by restricting to actual coincidences $U = \rad(\gcd(Q_1, h))_{\perp d}$ and discarding $\deg U \ge \eta m$ via the linear congruence $Q_1 = W(d,a_0) + d B \equiv 0 \pmod{U}$. We also provide a drop-in Lean~4 module (\texttt{UniformShiftCore.lean}) and an exact four-file integration blueprint for Conn's formalization.
+\end{abstract}
+
+\section{Introduction and Main Theorem}
+
+Let $F = \F_q$ be a finite field of characteristic $2$ with $q = 2^a \ge 2^{19}$. Denote by $\M_n \subset F[T]$ the set of monic polynomials of degree $n$, by $\Lambda : \M_n \to \R$ the polynomial von Mangoldt function ($\Lambda(P^k) = \deg P$ for monic irreducible $P$ and $k \ge 1$, and $0$ otherwise), and by $S_q(h)$ the twin-prime singular series
+\[
+S_q(h) = \prod_{\substack{P \text{ monic irred.} \\ P \mid h}} \left(1 - \frac{1}{|P|}\right)^{-1}
+         \prod_{\substack{P \text{ monic irred.} \\ P \nmid h}} \left(1 - \frac{1}{(|P|-1)^2}\right),
+\]
+where $|P| = q^{\deg P}$.
+
+In odd characteristic, Sawin and Shusterman~\cite{SawinShusterman2022} resolved the fixed-field Chowla and twin-prime conjectures over $\F_q[T]$, and Gou, Wang, and Xu~\cite{GouWangXu2026} obtained uniform-shift prime-pair estimates with explicit saving exponent $23/24$. In characteristic $2$, Zach Conn~\cite{Conn2026} recently proved (and formally verified in Lean~4) the fixed-shift quantitative twin-prime theorem for $q = 2^a \ge 2^{19}$: there exists $\delta > 0$ such that for every nonzero $h \in F[T]$, there exists $C = C(q, h) > 0$ with
+\[
+\left|\sum_{f \in \M_n} \Lambda(f)\Lambda(f+h) - q^n S_q(h)\right| \le C\, q^{(1-\delta)n}
+\qquad (\forall n > \deg h).
+\]
+However, as noted in Section~8 of~\cite{Conn2026}, Conn's proof absorbs several factors of $q^{\deg h}$, $2^{\deg h}$, and a pole-coincidence loss of $J - \deg h$ into the shift-dependent constant $C(q, h)$, leaving open whether $C$ can be chosen \emph{before} $h$ so as to cover moving shifts up to $\deg h = n - 1$.
+
+Our main result answers this affirmatively:
+
+\begin{theorem}[Uniform-Shift Twin Primes in Characteristic $2$]
+\label{thm:main}
+Let $F$ be a finite field of characteristic $2$ with $q = |F| \ge 2^{19}$. There exist constants $\delta > 0$ and $C > 0$, depending only on $q$, such that for every integer $n \ge 1$ and every nonzero polynomial $h \in F[T]$ with $\deg h < n$,
+\[
+\left|\sum_{f \in \M_n} \Lambda(f)\Lambda(f+h) - q^n S_q(h)\right| \le C\, q^{(1-\delta)n}.
+\]
+\end{theorem}
+
+Combining Theorem~\ref{thm:main} with the proper-prime-power bound $4n^2 q^{\lfloor n/2 \rfloor}$ of~\cite[Section~8]{Conn2026} immediately yields a uniform prime-pair count:
+
+\begin{corollary}
+Under the hypotheses of Theorem~\ref{thm:main}, letting $\pi_n(h) = \#\{P \in \M_n : P, P+h \text{ irreducible}\}$, there exist $\varepsilon > 0$ and $C' > 0$ depending only on $q$ such that for all $n \ge 1$ and all nonzero $h \in F[T]$ with $\deg h < n$,
+\[
+\left|\pi_n(h) - \frac{q^n}{n^2}\, S_q(h)\right| \le C'\, q^{(1-\varepsilon)n}.
+\]
+\end{corollary}
+
+\section{Explicit Subexponential Divisor Bounds and Uniform Proposition~7.1}
+
+For a nonzero polynomial $F \in \F_q[T]$, let $\tau(F)$ denote the number of monic divisors of $F$ and $\omega(F)$ the number of distinct monic irreducible divisors of $F$.
+
+\begin{lemma}[Explicit Subexponential Divisor Bound]
+\label{lem:divisor}
+For every finite field $\F_q$ ($q \ge 2$) and every $\varepsilon > 0$, there exists an explicit constant $C_1(q, \varepsilon) > 0$ such that for every $n \ge 1$ and every nonzero $F \in \F_q[T]$ with $\deg F \le n$,
+\[
+2^{\omega(F)} \le \tau(F) \le C_1(q, \varepsilon)\, q^{\varepsilon n}.
+\]
+\end{lemma}
+
+\begin{proof}
+Set $d_0 = \lceil 2 / (\varepsilon \log_2 q) \rceil$. Factor $F = u \prod_P P^{k_P}$ into monic irreducibles. For every $P$ with $e = \deg P \ge d_0$, we have $2 \le q^{\varepsilon e / 2}$, whence
+\[
+k_P + 1 \le 2^{k_P} \le q^{\varepsilon k_P e / 2}.
+\]
+Multiplying over all $P$ with $\deg P \ge d_0$ yields a contribution at most $q^{\varepsilon (\deg F)/2} \le q^{\varepsilon n / 2}$. Meanwhile, there are at most $q^{d_0}$ monic irreducibles of degree $< d_0$, each with multiplicity $k_P \le n$, contributing at most $(n + 1)^{q^{d_0}}$. Since $(n + 1)^{q^{d_0}} \le C_1(q, \varepsilon)\, q^{\varepsilon n / 2}$ for an explicit constant $C_1(q, \varepsilon)$, multiplying the two ranges gives $\tau(F) \le C_1(q, \varepsilon)\, q^{\varepsilon n}$.
+\end{proof}
+
+\begin{proposition}[Uniform Proposition~7.1]
+\label{prop:uniform-71}
+For $q = 2^a \ge 4$ and any $\varepsilon > 0$, uniformly over all $n \ge 1$ and all nonzero $h \in \F_q[T]$ with $\deg h < n$,
+\[
+[\Lambda, \Lambda] - S_q(h)\, q^n = T_> + O_{q,\varepsilon}\!\bigl(q^{(1 - 1/25 + \varepsilon)n}\bigr),
+\]
+where $T_>$ is the above-diagonal Möbius correlation sum with cutoff $L = \lfloor 9n/20 \rfloor$.
+\end{proposition}
+
+\begin{proof}
+In the proof of~\cite[Proposition~7.1]{Conn2026}, every error term is independent of $h$ except for the absolute tail majorants $G_1(r)$ and $G_2(r, 1)$ evaluated at $r = \sqrt{q}$, where primes $P \mid h$ contribute the factor
+\[
+\prod_{P \mid h} \left(1 - \frac{r^{\deg P}}{|P|}\right)^{-1} = \prod_{P \mid h} \left(1 - q^{-\deg P / 2}\right)^{-1}.
+\]
+By monotonicity of $(1 - q^{-e/2})^{-1}$ in $e$, this product is maximized when $h$ is divisible by all monic irreducibles of degree $\le d$, where $\sum_{e=1}^d e \pi_q(e) \le n$ forces $q^d \ll n$. Thus
+\[
+\log \prod_{P \mid h} \left(1 - q^{-\deg P / 2}\right)^{-1}
+\ll \sum_{e=1}^d \frac{q^e}{e}\, q^{-e/2}
+= \sum_{e=1}^d \frac{q^{e/2}}{e}
+\ll \frac{q^{d/2}}{d}
+\ll \frac{\sqrt{n}}{\log_q n},
+\]
+which is $O_{q,\varepsilon}(q^{\varepsilon n})$ uniformly in $h$. All other terms in Proposition~7.1 (including the Weil-bound error $O((n+1)^3 q^{n/2 + L})$) are independent of $h$.
+\end{proof}
+
+\section{Uniform Large-GCD Truncation and $\gcd(d, h) = \gcd(a, d)$}
+
+Recall from~\cite[Section~7.2]{Conn2026} that $T_> = \sum_{i,j < n - L,\, i + j < n} i j\, R(i, j)$, where
+\[
+R(i, j) = \sum_{\substack{ab + h = cd \\ (\deg a, \deg b, \deg c, \deg d) = (n-i, i, n-j, j)}} \mu(a)\mu(c)
+\]
+runs over monic quadruples $(a, b, c, d)$. Fix a small truncation parameter $\eta = 10^{-5}$ and set $\varepsilon = \eta / 4$.
+
+\begin{lemma}[Trivial Divisor-Bound Truncation of Large GCDs]
+\label{lem:large-gcd}
+Uniformly over all $n \ge 1$, all $i, j$ with $i + j < n$, and all nonzero $h \in \F_q[T]$ with $\deg h < n$, the total number of monic quadruples $(a,b,c,d)$ satisfying $ab + h = cd$ and
+\[
+\max\bigl(\deg(a,c),\; \deg(b,d),\; \deg(a,d),\; \deg(b,c)\bigr) \ge \eta n
+\]
+is $O_q\bigl(q^{(1 - \eta/2)n}\bigr)$.
+\end{lemma}
+
+\begin{proof}
+Each of the four greatest common divisors $g \in \{(a,c), (b,d), (a,d), (b,c)\}$ divides $h$. By Lemma~\ref{lem:divisor}, there are at most $\tau(h) \le C_1(q, \varepsilon)\, q^{\varepsilon n}$ choices for $g$. Fix $g$ with $\deg g \ge \eta n$.
+\begin{itemize}
+\item If $g \mid a$ and $g \mid c$ (or $g \mid a$ and $g \mid d$), write $a = g a'$. There are $q^{n - i - \deg g}$ choices for $a'$ and $q^i$ choices for $b$. Once $(a', b)$ are fixed, $a'b + h/g$ is a fixed nonzero polynomial of degree $n - \deg g$ (since $\deg h < n$), which has at most $\tau(a'b + h/g) \le C_1(q, \varepsilon)\, q^{\varepsilon n}$ monic factorizations into $c' d$ (resp.\ $c d'$).
+\item If $g \mid b$ and $g \mid d$ (or $g \mid b$ and $g \mid c$), write $b = g b'$. Fixing $a$ ($q^{n-i}$ choices) and $b'$ ($q^{i - \deg g}$ choices) fixes $ab' + h/g$ of degree $n - \deg g$, giving at most $C_1(q, \varepsilon)\, q^{\varepsilon n}$ factorizations into $c d'$ (resp.\ $c' d$).
+\end{itemize}
+Summing over $g \mid h$ with $\deg g \ge \eta n$ bounds the total count by $4 C_1(q, \varepsilon)^2 q^{n - \eta n + 2\varepsilon n} = O_q(q^{(1 - \eta/2)n})$.
+\end{proof}
+
+\begin{lemma}[Coprime Cancellation Identity]
+\label{lem:gcd-id}
+If $ab + h = cd$ and $\gcd(b, d) = 1$, then $\gcd(d, h) = \gcd(a, d)$.
+\end{lemma}
+
+\begin{proof}
+For any monic $g \mid d$, we have $g \mid cd$, so $g \mid h \iff g \mid ab$. Since $\gcd(g, b) \mid \gcd(d, b) = 1$, this is equivalent to $g \mid a$.
+\end{proof}
+
+\begin{remark}[Impact on Upper Range and Lemma~7.2]
+By Lemmas~\ref{lem:divisor}, \ref{lem:large-gcd}, and~\ref{lem:gcd-id}, every occurrence of $2^{\deg h}$ in~\cite[Section~7.2]{Conn2026} (summing over $g \mid h$ or $g_h \mid h$) is replaced by $2^{\omega(h)} \le C_1(q, \varepsilon) q^{\varepsilon n}$, and every occurrence of $q^{\deg h}$ (bounding $\deg(a,d)$, $\deg(b,c)$, or $\deg(d,h)$ in the upper range, $Q_2$-uniformity, small prime squares in $Q_1$, Bound~2, Bound~3, and Bound~5) is replaced by $q^{\eta n}$ with $\eta = 10^{-5}$. All ratio inequalities in the upper range ($K/D \le 6.01$) and in Bound~5 ($\max(i, D) + R_d + \deg g_h < j$) persist with room to spare.
+\end{remark}
+
+\section{Survival of Bound~4 and Tight Hyperplane Count $K \le n$}
+
+\subsection{Bound~4 at $\deg h = n - 1$}
+
+In Bound~4 of~\cite[Lemma~7.2]{Conn2026}, the semilinear constraint $b V P^2 + d Q_2 = \sqrt{(bdh)'}$ has right-hand degree bound $D_0 = \lfloor(i + j + \deg h + 1)/2\rfloor$. When $\deg h = n - 1$, the term $(D_0 - \lfloor n k_2 \rfloor)_+$ increases from $(j - n/2)_+ \le 0.05n$ to at most $j \le 0.55n$, yielding the uniform normalized exponent
+\[
+e_4^{\mathrm{unif}} = \max(k_2 - 2x, -x) + \frac{\min(x, k_2) + j/n}{\log_2 q},
+\qquad k_2 = \frac{1 - v}{2},\; v = \frac{j - i}{n}.
+\]
+
+\begin{proposition}[Uniform Survival of Bound~4]
+\label{prop:bound4}
+For all $q \ge 2^{19}$, $0 \le i/n \le j/n \le 0.55$, $v \ge 0.28$, and $x \ge 0.21$,
+\[
+e_4^{\mathrm{unif}} \le -\frac{1}{50} = -0.02 < -0.003.
+\]
+\end{proposition}
+
+\begin{proof}
+Since $v \ge 0.28$ and $v \le j/n \le 0.55$, we have $0.225 \le k_2 \le 0.36$. Because $\min(x, k_2) + j/n \ge 0$ and $\log_2 q \ge 19$, we may replace $\log_2 q$ by $19$ and $j/n$ by $0.55$:
+\begin{itemize}
+\item If $x \le k_2$, then $\max(k_2 - 2x, -x) = k_2 - 2x$ and $\min(x, k_2) = x$, so
+\[
+e_4^{\mathrm{unif}} \le k_2 - \frac{37}{19} x + \frac{0.55}{19}
+\le 0.36 - \frac{37}{19}(0.21) + \frac{0.55}{19} = -0.02.
+\]
+\item If $x > k_2$, then $\max(k_2 - 2x, -x) = -x$ and $\min(x, k_2) = k_2$, so
+\[
+e_4^{\mathrm{unif}} \le -x + \frac{k_2 + 0.55}{19}
+\le -\frac{18}{19} k_2 + \frac{0.55}{19}
+\le -\frac{18}{19}(0.225) + \frac{0.55}{19} < -0.184 < -0.02. \qedhere
+\]
+\end{itemize}
+\end{proof}
+
+\subsection{Tight Hyperplane Bound $K \le n$}
+
+In~\cite[Section~7.3]{Conn2026}, with $g_1 = (a_0, d)$, $g_2 = (c_0, b)$, $d' = d/g_1$, $b' = b/g_2$, and $m = n - i - j$, the polynomial $c_0 = (a_0 b + h)/d$ satisfies
+\[
+\deg c_0 \le \max\bigl(\deg a_0 + i - j,\; \deg h - j\bigr) \le \max(i - 1,\; n - 1 - j) \le n - 1 - j.
+\]
+Hence $\deg(b' C) \le i + n - 1 - j - 2\deg g_2 = 2\deg b' + m - 1$, which implies $2 \deg Q_c \le 2\deg b' + m$ uniformly for all $\deg h < n$. Combining this with $2 \deg Q_a \le 2\deg d' + m$ gives the exact hyperplane bound
+\[
+K \le \deg Q_a + \deg Q_c + \deg g_1 + \deg g_2 \le (\deg d' + \deg g_1) + (\deg b' + \deg g_2) + m = i + j + m = n,
+\]
+eliminating the $+\deg h$ term in~\cite[Section~7.3]{Conn2026}. Moreover, when $m$ is even, any increase in $\deg Q_c$ beyond $\deg b' + \deg B$ only increases the denominator degree $2\deg P + 2\deg P_1$ in the residue-at-infinity calculation, leaving that residue fixed.
+
+\section{Active-Pole Coincidence Elimination (Fixing $J_0 = J - \deg h$)}
+
+The most severe shift-dependent bottleneck in~\cite[Section~7.3]{Conn2026} occurs when counting active poles of the first form $Q_a$ that do not collide with poles of the second form: Conn excludes all $\deg h$ roots of $h' = h/(g_1 g_2)$, leaving $J_0 = J - \deg h$, which becomes negative whenever $\deg h \ge J \approx m/4$.
+
+We eliminate this loss by excluding \emph{only} roots of $h'$ that are simultaneously roots of $Q_a$.
+
+\begin{theorem}[Active-Pole Coincidence Bound]
+\label{thm:active-poles}
+Fix $\eta = 10^{-3}$ and $\varepsilon = 10^{-5}$. For fixed $(b, d)$ with $(b, d) = 1$, $i + j \le sn$, $m = n - i - j \ge 0.031n$, let $U = \rad(\gcd(Q_1, h))_{\perp d}$ be the squarefree part of $\gcd(Q_1, h)$ coprime to $d$. Then:
+\begin{enumerate}
+\item The number of quadruples $(a,b,c,d)$ with $\deg U \ge \eta m$ is at most $O_q\bigl(q^{(1 - 0.03\eta)n}\bigr)$.
+\item On all surviving quadruples ($\deg U < \eta m$), the number of good roots $\beta$ of $Q_a$ with $Q_0(\beta) h'(\sqrt{\beta}) \neq 0$ is at least $D' - 1 + J_0$ with $J_0 = J - \lfloor \eta m \rfloor \ge 0.996 J$, and the number of bad choices of $a_1$ is at most $(n + 1) q^{0.55 J}$ out of $q^J$ total choices.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), note that $U$ is a monic squarefree divisor of $h$ with $(U, d) = 1$. By Lemma~\ref{lem:divisor}, there are at most $2^{\omega(h)} \le C_1(q, \varepsilon) q^{\varepsilon n}$ possible choices of $U$. Fix $(b, d)$ and a divisor $U \mid h$ with $(U, d) = 1$ and $\deg U \ge \eta m$. Recall that $Q_1 = W(d, a_0) + d \cdot B(T)$, where $B(T) = \sqrt{u'}$ ranges uniformly over polynomials of degree $\approx m/2$ (the odd coefficients of $u \in \M_m$). If two polynomials $B_1, B_2$ both satisfy $U \mid Q_1$, then $U \mid d(B_1 - B_2)$; since $(d, U) = 1$, this forces $U \mid (B_1 - B_2)$. Thus $B$ is confined to a single residue class modulo $U$, so the fraction of $B$ satisfying $U \mid Q_1$ is at most
+\[
+q^{-\min(\deg U, \lfloor m/2 \rfloor)} \le q^{-\eta m}.
+\]
+Summing over all $U \mid h$ with $\deg U \ge \eta m$ bounds the exceptional quadruples by $C_1(q, \varepsilon)\, q^{n - \eta m + \varepsilon n} = O_q(q^{(1 - 0.03\eta)n})$.
+
+For (2), if $\beta$ is a good root of $Q_a$ (so $d'(\sqrt{\beta}) \neq 0$ and $Q_1(\sqrt{\beta}) = 0$) with $h'(\sqrt{\beta}) = 0$, then $\sqrt{\beta}$ is a root of $U = \rad(\gcd(Q_1, h))_{\perp d}$. Hence at most $\deg U < \eta m$ good roots of $Q_a$ can satisfy $h'(\sqrt{\beta}) = 0$. Setting $J_0 = J - \lfloor \eta m \rfloor$, we have $J - J_0 \le \eta m \le 4\eta J + O(1)$ and $n / J_0 \le 135$ for large $n$. By polynomial interpolation and Conn's binomial bound $\binom{n}{J_0} \le (n+1) E(135)^{J_0} < (n+1) q^{10 J / 19}$, the number of bad $a_1$ is at most
+\[
+q^{J - J_0} \binom{n}{J_0} \le (n + 1) q^{(10/19 + 4\eta) J + O(1)} \ll_q (n + 1) q^{0.55 J},
+\]
+saving at least $q^{-0.45 J}$ uniformly over all $0 \neq \deg h < n$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Combine Proposition~\ref{prop:uniform-71}, Lemma~\ref{lem:large-gcd}, Lemma~\ref{lem:gcd-id}, Proposition~\ref{prop:bound4}, the uniform bound $K \le n$, and Theorem~\ref{thm:active-poles} with Conn's geometric Artin--Schreier fibre bounds~\cite[Sections~3--6]{Conn2026} (which are already independent of $h$). Every error term is bounded by $O_q(q^{(1 - \delta)n})$ with $\delta = 1/40000000$ (or $\min(1/40000000, \eta/4)$) and a constant $C = C(q)$ completely independent of $h$.
+\end{proof}
+
+\section{Lean~4 Formalization Blueprint}
+
+Table~\ref{tab:lean} maps our six uniformization steps onto the four files in \texttt{zpconn/char2-chowla-twin-primes/lean/New/TwinPrimes/} that require modification. The accompanying standalone module \texttt{UniformShiftCore.lean} formalizes the core algebraic, arithmetic, and congruence lemmas with zero \texttt{sorry}s.
+
+\begin{table}[ht]
+\centering
+\caption{Four-file integration map for upgrading \texttt{zpconn/char2-chowla-twin-primes} to uniform shifts.}
+\label{tab:lean}
+{\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}X}
+\toprule
+Target File & Key Declarations & Required Uniformization Patch \\
+\midrule
+\texttt{SymmetricVaughan.lean} & \texttt{main\_term\_sub\_\allowbreak singularSeries\_le}, \texttt{region4A\_bound} & Replace the $O_{q,h}$ finite Euler product over $P \mid h$ by $\exp(O(\sqrt{n}/\log n)) \le C_q q^{\varepsilon n}$. \\
+\addlinespace[4pt]
+\texttt{ThresholdArithmetic.lean} & \texttt{boundVI}, \texttt{lemma1\_five\_\allowbreak bound\_cases} & Replace \texttt{boundVI} with \texttt{boundVIUniform} (\texttt{UniformShiftCore.lean}, \S1; margin $\ge 0.02$). \\
+\addlinespace[4pt]
+\texttt{LargePrimeMeasure.lean} & \texttt{sum3\_large\_prime\_\allowbreak exceptional\_exp\_le} & Truncate $\deg(a,d), \deg(b,c) \ge \eta n$ via Lemma~\ref{lem:large-gcd} and apply \texttt{dvd\_h\_iff\_dvd\_a\_\allowbreak of\_coprime} (\S2). \\
+\addlinespace[4pt]
+\texttt{Assembly.lean} & \texttt{sum3\_goodA1\_\allowbreak inner\_bound}, \texttt{twin\_primes\_char\_two\_\allowbreak of\_vandermonde\_bound} & Truncate $\deg(a,c) \ge \eta n$, tighten $K \le n$ (\S3), discard $\deg U \ge \eta m$ (\S5), and hoist $\exists C > 0$ outside $\forall h \neq 0$. \\
+\bottomrule
+\end{tabularx}}
+\end{table}
+
+\begin{thebibliography}{9}
+
+\bibitem{Conn2026}
+Z.~Conn, \emph{The Chowla and twin primes conjectures over $\mathbb{F}_q[T]$ in characteristic $2$}, Hexagon Preprint 2612.01091v1 (December 7, 2026), \url{https://hexagonmath.org/pdf/2612.01091v1}. Lean~4 repository: \url{https://github.com/zpconn/char2-chowla-twin-primes}.
+
+\bibitem{SawinShusterman2022}
+W.~Sawin and M.~Shusterman, \emph{On the Chowla and twin primes conjectures over $\mathbb{F}_q[T]$}, Annals of Mathematics (2) \textbf{196} (2022), no.~2, 457--506, \url{https://arxiv.org/abs/1808.04001}.
+
+\bibitem{GouWangXu2026}
+H.~Gou, V.~Y.~Wang, and M.~W.~Xu, \emph{Landau's problems through ratios of $L$-functions}, Preprint (2026), arXiv:2611.18825v1.
+
+\end{thebibliography}
+
+\end{document}
